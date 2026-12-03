@@ -1,7 +1,9 @@
 name: conventional-commits
 
-on: # zizmor: ignore[dangerous-triggers] reads only the PR title and executes no untrusted code
-  pull_request_target:
+on:
+  # GitHub blocks pull_request_target in public repositories by default. This
+  # job only reads the title from the event, so pull_request is enough.
+  pull_request:
     types: [opened, edited, reopened, synchronize]
 
 permissions: {}
