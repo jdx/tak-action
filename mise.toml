@@ -3,7 +3,7 @@
 # bumps it, not as a surprise red build on an unrelated change.
 [tools]
 jactionlint = "2.6.0"
-zizmor = "1.32.0"
+zizmor = "1.33.1"
 shellcheck = "0.11.0"
 # Release tooling, used only by the release workflows.
 git-cliff = "latest"
