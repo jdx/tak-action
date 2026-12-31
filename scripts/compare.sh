@@ -50,7 +50,10 @@ else
   done <<<"${INPUT_ACCEPT:-}"
   accept_unsupported=false
   if [ "${#accept[@]}" -gt 0 ]; then
-    if tak compare --help 2>/dev/null | grep -Eq -- '(^|[[:space:]])--accept([[:space:]=<]|$)'; then
+    # Captured first: piped into grep -q, tak could be killed by SIGPIPE once
+    # grep matched, which pipefail would report as an unsupported option.
+    if help=$(tak compare --help 2>/dev/null) &&
+      grep -Eq -- '(^|[[:space:]])--accept([[:space:]=<]|$)' <<<"$help"; then
       for name in "${accept[@]}"; do
         args+=(--accept "$name")
       done

@@ -12,7 +12,7 @@ source "$GITHUB_ACTION_PATH/scripts/lib.sh"
 
 install_tak() {
   local version=${INPUT_VERSION#v}
-  local arch libc target asset base dir
+  local arch libc ldd_version target asset base dir
   case "${RUNNER_ARCH:-}" in
     X64) arch=x86_64 ;;
     ARM64) arch=aarch64 ;;
@@ -22,7 +22,10 @@ install_tak() {
   # Prefer the gnu build where glibc exists: that is what most users install
   # locally, and there is no reason to measure with a different binary in CI.
   libc=gnu
-  if ! ldd --version 2>&1 | grep -qi 'gnu\|glibc'; then
+  # Captured first: piped into grep -q, ldd could be killed by SIGPIPE once
+  # grep matched, which pipefail would report as a missing glibc.
+  if ! ldd_version=$(ldd --version 2>&1) ||
+    ! grep -qi 'gnu\|glibc' <<<"$ldd_version"; then
     libc=musl
   fi
   target="$arch-unknown-linux-$libc"

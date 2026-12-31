@@ -148,7 +148,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           out="$RUNNER_TEMP/self-test-report"
-          cp -r "$(dirname "$REPORT")" "$out"
+          cp -R "$(dirname "$REPORT")" "$out"
           echo "$PR_HEAD_SHA" > "$out/head-sha"
           echo "$PR_NUMBER" > "$out/pr-number"
 
