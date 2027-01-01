@@ -672,11 +672,11 @@ jobs:
   # One name for communique.toml, whatever the jobs above are called.
   final:
     needs: [record-and-compare, conclusions, classify, strip-credentials]
-    if: ${{ !cancelled() }}
+    # GitHub accepts a skipped required check. Evaluate the results even on cancellation.
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions: {}
     steps:
-      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+      - if: cancelled() || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
         run: exit 1
-      - run: echo "All jobs passed"
