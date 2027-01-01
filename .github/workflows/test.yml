@@ -3,17 +3,26 @@ name: test
 # Exercises the action end to end against a throwaway fixture repository whose
 # origin is a local bare repository, so record really pushes refs/notes/tak and
 # compare really fetches it, without writing to this repository.
+#
+# The action is used as `./`, never as `$/`: release.yml calls this on main to
+# test a release commit, and `$/` would be the action on main instead.
 
 on:
   pull_request:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Release commit to test
+        type: string
 
 permissions: {}
 
+# Runs on main aren't cancelled: a release starts from a commit that passed.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: test-${{ github.workflow }}-${{ inputs.ref || github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 defaults:
@@ -32,6 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - name: Create the fixture
@@ -47,10 +57,18 @@ jobs:
             echo "base=$base"
           } >> "$GITHUB_OUTPUT"
 
+      # Never runs. GitHub only runs the actions in actions.lock, and
+      # `gh actions-lock` reads action.yml for `$/`, but not for `./`.
+      - name: List what action.yml uses in actions.lock
+        if: inputs.ref == 'never'
+        uses: $/
+        with:
+          mode: record
+
       # --- record ------------------------------------------------------------
 
       - name: Record the base
-        uses: $/
+        uses: ./
         with:
           mode: record
           version: ${{ env.TAK_VERSION }}
@@ -80,7 +98,7 @@ jobs:
 
       - name: Compare, expecting a pass
         id: pass
-        uses: $/
+        uses: ./
         with:
           mode: compare
           version: ${{ env.TAK_VERSION }}
@@ -116,7 +134,7 @@ jobs:
 
       - name: Compare, expecting a reported regression
         id: regressed
-        uses: $/
+        uses: ./
         with:
           mode: compare
           version: ${{ env.TAK_VERSION }}
@@ -166,7 +184,7 @@ jobs:
       - name: Compare with the default gate, expecting a failure
         id: gated
         continue-on-error: true
-        uses: $/
+        uses: ./
         with:
           mode: compare
           version: ${{ env.TAK_VERSION }}
@@ -201,7 +219,7 @@ jobs:
       - name: Compare, expecting nothing compared
         id: nothing
         continue-on-error: true
-        uses: $/
+        uses: ./
         with:
           mode: compare
           version: ${{ env.TAK_VERSION }}
@@ -212,7 +230,7 @@ jobs:
 
       - name: Compare again, allowing nothing compared
         id: nothing-allowed
-        uses: $/
+        uses: ./
         with:
           mode: compare
           version: ${{ env.TAK_VERSION }}
@@ -238,7 +256,7 @@ jobs:
       - name: Compare the wrong commit
         id: wrong-head
         continue-on-error: true
-        uses: $/
+        uses: ./
         with:
           mode: compare
           version: ${{ env.TAK_VERSION }}
@@ -250,7 +268,7 @@ jobs:
       # A failed prepare must not leave an earlier prepare's state for the
       # compare step (which runs after failures) to reuse.
       - name: Prepare correctly
-        uses: $/
+        uses: ./
         with:
           mode: prepare
           version: ${{ env.TAK_VERSION }}
@@ -261,7 +279,7 @@ jobs:
       - name: Then compare the wrong commit
         id: stale
         continue-on-error: true
-        uses: $/
+        uses: ./
         with:
           mode: compare
           version: ${{ env.TAK_VERSION }}
@@ -275,7 +293,7 @@ jobs:
       - name: Run a failing build
         id: failing-build
         continue-on-error: true
-        uses: $/
+        uses: ./
         with:
           mode: compare
           version: ${{ env.TAK_VERSION }}
@@ -308,7 +326,7 @@ jobs:
       - name: Accept with a tak that cannot
         id: accept-unsupported
         continue-on-error: true
-        uses: $/
+        uses: ./
         with:
           mode: compare
           version: ${{ env.TAK_VERSION }}
@@ -334,7 +352,7 @@ jobs:
       - name: Reject invalid input
         id: bad-input
         continue-on-error: true
-        uses: $/
+        uses: ./
         with:
           mode: record
           version: latest
@@ -353,6 +371,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - run: test/conclusions.sh
 
@@ -543,6 +562,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - name: Create the fixture and the stand-in tak
@@ -572,7 +592,7 @@ jobs:
       - name: Compare
         id: compare
         continue-on-error: true
-        uses: $/
+        uses: ./
         with:
           mode: compare
           install: "false"
@@ -606,6 +626,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           path: action
           persist-credentials: false
 
@@ -647,3 +668,15 @@ jobs:
           fi
           test -n "$BASE_SHA"
           git cat-file -e "$BASE_SHA^{commit}"
+
+  # One name for communique.toml, whatever the jobs above are called.
+  final:
+    needs: [record-and-compare, conclusions, classify, strip-credentials]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
+      - run: echo "All jobs passed"

@@ -5,10 +5,6 @@
 arbitre = "3.0.0"
 zizmor = "1.33.1"
 shellcheck = "0.11.0"
-# Release tooling, used only by the release workflows.
-git-cliff = "latest"
-gh = "latest"
-communique = { version = "latest", minimum_release_age = "0s" }
 
 [tasks.lint]
 description = "Run every linter CI runs"
@@ -20,12 +16,8 @@ run = "arbitre"
 
 [tasks."lint:shellcheck"]
 description = "Check the action's shell scripts"
-run = "shellcheck --external-sources --source-path=SCRIPTDIR/.. scripts/*.sh scripts/*/*.sh test/*.sh test/fake-tak/tak"
+run = "shellcheck --external-sources --source-path=SCRIPTDIR/.. scripts/*.sh test/*.sh test/fake-tak/tak"
 
 [tasks."lint:zizmor"]
 description = "Audit workflows and action.yml for security problems"
 run = "zizmor --min-severity=low ."
-
-[tasks.release-plz]
-description = "Open or update the release pull request"
-run = "./scripts/release/release-plz.sh"
