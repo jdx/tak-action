@@ -51,7 +51,9 @@ jobs:
           branch: ${{ inputs.branch }}
           site: ${{ env.RELEASE_SITE }}
 
-  lint:
+  # Not named `lint`: if `plan` fails, GitHub adds a skipped check with the name of this
+  # job to main's commit, and start-release looks for a passed `lint` there.
+  release-lint:
     needs: plan
     permissions:
       contents: read
@@ -69,7 +71,7 @@ jobs:
 
   # Its own job, so that repeating a failed publish doesn't pay for new notes.
   notes:
-    needs: [plan, lint, test]
+    needs: [plan, release-lint, test]
     if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -92,7 +94,7 @@ jobs:
   # Looks for obvious malware and shows its report on the release site, never in
   # this log. It only informs, so nothing waits for it.
   review:
-    needs: [plan, lint, test]
+    needs: [plan, release-lint, test]
     if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -139,9 +141,9 @@ jobs:
 
   finish:
     name: merge back
-    needs: [plan, lint, test, publish]
+    needs: [plan, release-lint, test, publish]
     if: >-
-      !cancelled() && needs.lint.result == 'success' && needs.test.result == 'success' &&
+      !cancelled() && needs.release-lint.result == 'success' && needs.test.result == 'success' &&
       (needs.publish.result == 'success' ||
       (needs.publish.result == 'skipped' && needs.plan.outputs.publish == 'false'))
     runs-on: ubuntu-latest
