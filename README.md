@@ -446,8 +446,11 @@ build, a wrong head commit, and credential removal after a real `actions/checkou
 `persist-credentials: true`. `.github/workflows/test-comment.yml` runs `comment` on this
 repository's own pull requests once it is on the default branch.
 
-Releases are automated as in `jdx/mise-action`: `release-plz.yml` opens a `chore: release
-vX.Y.Z` pull request from conventional commits, and merging it tags the release and moves `v0`.
+Releases run with [communique](https://communique.jdx.dev/guide/release-branches).
+`start-release.yml` cuts `release/<version>` from the newest commit on `main`
+that passed its checks, daily if a release is due or by hand. `release.yml`
+tests that commit and publishes it once the maintainer has confirmed it, which
+makes the tag `vX.Y.Z` and the GitHub release. Then it moves `v0`.
 
 ## License
 

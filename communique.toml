@@ -20,3 +20,18 @@ credentials are handled.
 
 [defaults]
 emoji = false
+
+[release]
+# From the last tag and the titles of the commits since then. Before 1.0.0, only a
+# breaking change raises the second number.
+version = "tag"
+version_files = ["VERSION"]
+# Follows the newest release, once that is public.
+moving_tags = ["v{major}"]
+title = "chore: release v{version}"
+labels = ["release"]
+checks = ["lint", "final"]
+# The daily run of start-release.yml starts a release only then. Half a day is
+# subtracted, so that a release from just after that run's time isn't late.
+every = "7d"
+types = ["feat", "fix"]
