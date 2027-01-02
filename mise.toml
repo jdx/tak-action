@@ -1,3 +1,5 @@
+min_version = "2026.12.23"
+
 # Local and CI invoke the same tasks, so a laptop and a runner lint the same
 # way. Linters are pinned: a new zizmor audit should arrive in a commit that
 # bumps it, not as a surprise red build on an unrelated change.
@@ -21,3 +23,9 @@ run = "shellcheck --external-sources --source-path=SCRIPTDIR/.. scripts/*.sh tes
 [tasks."lint:zizmor"]
 description = "Audit workflows and action.yml for security problems"
 run = "zizmor --min-severity=low ."
+
+[upgrade_prs]
+extends = "git::https://github.com/jdx/workflows.git//upgrade-prs.toml"
+schedule = "friday"
+# Without required checks, automatic merging could skip CI.
+automerge = false
